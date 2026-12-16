@@ -1,6 +1,6 @@
 const codes={PageUp:'higher',PageDown:'lower',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',
   Space:'jump',KeyZ:'jump',ArrowUp:'up',KeyW:'up',KeyX:'use',KeyS:'down',ArrowDown:'down',KeyR:'log',Tab:'log',KeyL:'log',KeyM:'mute',Escape:'pause',Enter:'ok'}
-export function input(unlock,onBlur,tap){
+export function input(unlock,onBlur,tap,tr){
   const held=new Map(),pressed=new Set()
   const has=k=>[...held.values()].includes(k)
   const set=(id,k)=>{
@@ -78,21 +78,30 @@ export function input(unlock,onBlur,tap){
   const pause=touch.querySelector('[data-key=pause]')
   const mute=touch.querySelector('[data-key=mute]')
   const guide=document.querySelector('#guide')
-  function display(mode,muted){
-    if(touch.dataset.mode!==mode){
-      clearTouch()
+  function display(mode,muted,row){
+    const changed=touch.lang!==document.documentElement.lang
+    if(changed){
+      touch.lang=document.documentElement.lang
+      touch.setAttribute('aria-label',tr('操作','Controls'))
+      steer.querySelector('[data-key=left]').setAttribute('aria-label',tr('左','Left'))
+      steer.querySelector('[data-key=right]').setAttribute('aria-label',tr('右','Right'))
+    }
+    if(touch.dataset.mode!==mode)clearTouch()
+    if(changed||touch.dataset.mode!==mode||touch.dataset.row!==row){
       touch.dataset.mode=mode
+      touch.dataset.row=row
       const play=mode==='play'
-      jump.textContent=play?'ジャンプ':'決定'
-      guide.textContent=play?'左右にスライド':mode==='title'?'モード選択':'項目選択'
+      jump.textContent=play?tr('ジャンプ','Jump'):tr('決定','OK')
+      guide.textContent=play?tr('左右にスライド','Slide to move'):mode!=='title'?tr('項目選択','Select'):
+        row==='language'?tr('言語選択','Language'):tr('モード選択','Mode')
       pause.disabled=!play&&mode!=='pause'
       pause.textContent=play?'Ⅱ':'▶'
-      pause.setAttribute('aria-label',play?'休憩':'再開')
+      pause.setAttribute('aria-label',play?tr('休憩','Pause'):tr('再開','Resume'))
     }
-    if(mute.dataset.muted!==String(muted)){
+    if(changed||mute.dataset.muted!==String(muted)){
       mute.dataset.muted=String(muted)
       mute.textContent=muted?'×':'♪'
-      mute.setAttribute('aria-label',muted?'音を出す':'消音')
+      mute.setAttribute('aria-label',muted?tr('音を出す','Unmute'):tr('消音','Mute'))
     }
   }
   const canvas=document.querySelector('canvas')

@@ -2,7 +2,7 @@ import {capturePeak,saveCard} from './score.js'
 import {createCourse} from './course.js'
 import {light,hash} from './sky.js'
 import {c,box,panel,ink,cream,gold,mint,text,label,pic,logo,spark} from './draw.js'
-import {input} from './input.js'
+import {input} from './input.js?v=2'
 import {cue,unlock} from './audio.js'
 
 const {instance,module}=await WebAssembly.instantiate(await (await fetch('./jacks.wasm')).arrayBuffer())
@@ -15,10 +15,23 @@ function readLeaves(){
 const mobile=matchMedia('(any-pointer:coarse),(max-width:600px)').matches
 const track=new Audio('rejected-peta.mp3');track.loop=true;track.volume=.6
 const store='jacks-1'
-const emptyRecord=()=>({base:'0',best:'0',score:'0',mute:false})
+const emptyRecord=()=>({base:'0',best:'0',score:'0',mute:false,lang:'ja'})
 let record=emptyRecord()
 try{Object.assign(record,JSON.parse(localStorage.getItem(store)))}catch{}
 function save(){try{localStorage.setItem(store,JSON.stringify(record))}catch{}}
+const tr=(ja,en)=>record.lang==='en'?en:ja
+function applyLanguage(){
+ document.documentElement.lang=record.lang
+ document.title=tr('JACKS ｜ ひとりでは、空までとどかない。','JACKS | Climb the Beanstalk')
+ c.canvas.setAttribute('aria-label',tr('JACKS　左右で移動、Zでジャンプ。葉を渡って豆の木を登ろう','JACKS. Climb the beanstalk. Move with left and right, jump with Z.'))
+}
+function chooseLanguage(lang){
+ titleRow='language'
+ if(record.lang===lang)return
+ record.lang=lang
+ applyLanguage();save();sound('move')
+}
+applyLanguage()
 let best=BigInt(record.best)
 // Older saves shared the highest flag with score attack. A practice flag
 // cannot be higher than the height reached in practice.
@@ -42,7 +55,7 @@ function botPlan(){
  bot.frame=bot.phase=0
  bot.key=2
 }
-let heightFocused=false,heightDir=0,repeatAt=0
+let titleRow='mode',heightDir=0,repeatAt=0
 function selectHeight(dir,pressed){
  if(!dir){heightDir=0;return}
  const first=pressed||dir!==heightDir
@@ -94,29 +107,32 @@ function begin(){
  if(attack)capture()
 }
 function title(){
- heightFocused=false
+ titleRow='mode'
  attack=false;mode='title';base=bot?start:highestFlag();bot=null;camera=0;particles=[];rings=[];music()
 }
-const eraseMenu=['キャンセル','初期化する']
+const eraseMenu=()=>tr(['キャンセル','初期化する'],['Cancel','Erase data'])
 let eraseFailed=false
 function openErase(){
  mode='erase';menu=0;eraseFailed=false
 }
 function closeErase(){
  if(menu===1){
-  const fresh={...emptyRecord(),mute:record.mute}
+  const fresh={...emptyRecord(),mute:record.mute,lang:record.lang}
   try{localStorage.setItem(store,JSON.stringify(fresh))}
   catch{eraseFailed=true;menu=0;return}
   record=fresh
   best=base=start=peak=0n
-  heightFocused=attack=newRecord=false
+  titleRow='mode';attack=newRecord=false
  }
  mode='title';heightDir=0
 }
 const practiceMenu=['つづける','タイトルに戻る']
 const attackMenu=['つづける','0mからやり直す','タイトルに戻る']
 const resultMenu=['もう一度挑戦','Xでシェア','画像を保存','タイトルに戻る']
-const options=()=>mode==='result'?resultMenu:attack?attackMenu:practiceMenu
+function options(){
+ if(mode==='result')return tr(resultMenu,['Try again','Share on X','Save image','Back to title'])
+ return attack?tr(attackMenu,['Resume','Restart from 0m','Back to title']):tr(practiceMenu,['Resume','Back to title'])
+}
 const pauseTop=()=>attack?15:51
 const pauseMenuTop=()=>pauseTop()+66
 function capture(){
@@ -136,9 +152,9 @@ function share(){
   url.searchParams.set('url',new URL('./',location.href).href)
  }
  url.searchParams.set('text',[
-  '🌱 JACKS スコアアタック',
-  '一度も落ちずに '+altitude(peak)+' まで登りました！',
-  'プレイ時間 '+playTime(),
+  tr('🌱 JACKS スコアアタック','🌱 JACKS Score Attack'),
+  tr('一度も落ちずに '+altitude(peak)+' まで登りました！','I climbed '+altitude(peak)+' without falling!'),
+  tr('プレイ時間 ','Time ')+playTime(),
   '#JACKS'
  ].join('\n'))
  window.open(url.href,'_blank','noopener,noreferrer')
@@ -166,7 +182,11 @@ function tap(x,y){
   else if(!attack&&x>=54&&x<=266&&y>=116&&y<158){
    return x<160?'lower':'higher'
   }
-  else if(y>=220&&x>=240)openErase()
+  else if(y>=220){
+   if(x>=240)openErase()
+   else if(x>=82)chooseLanguage(x<160?'ja':'en')
+   else begin()
+  }
   else if(y>=190&&y<220){attack=x>=160;begin()}
  }else if(mode==='pause'||mode==='result'){
   const top=mode==='pause'?pauseMenuTop():98
@@ -175,7 +195,7 @@ function tap(x,y){
  }
  else if(!mobile&&y<32){if(x>274)toggle();else pause()}
 }
-const {read,display}=input(unlock,pause,tap)
+const {read,display}=input(unlock,pause,tap,tr)
 function burst(x,y,n,col){
  for(let i=0;i<n;i++){
   const a=i*2.399+t, v=.45+(i*7%13)*.1
@@ -201,18 +221,18 @@ function update(i){
  }
  if(mode==='title'){
   const canChooseHeight=!attack&&highestFlag()>0n
-  if(canChooseHeight&&(i.up||i.down||i.heightShortcut)){
-   const next=i.heightShortcut||i.up
-   if(next!==heightFocused){heightFocused=next;sound('move')}
+  let next=titleRow
+  if(i.heightShortcut&&canChooseHeight)next='height'
+  else if(i.up)next=titleRow==='language'||!canChooseHeight?'mode':'height'
+  else if(i.down)next=titleRow==='height'?'mode':'language'
+  if(titleRow!==next){titleRow=next;sound('move')}
+  const direction=i.select||(Number(i.right)-Number(i.left))
+  if(direction&&titleRow==='language')chooseLanguage(direction>0?'en':'ja')
+  else if(direction&&(titleRow==='mode'||i.select)){
+   if(titleRow!=='mode'||attack!==(direction>0))sound('move')
+   attack=direction>0;titleRow='mode'
   }
-  // The phone's mode buttons always select a mode, even after tapping a height arrow.
-  const direction=i.select||(!heightFocused?Number(i.right)-Number(i.left):0)
-  if(direction){
-   const next=direction>0
-   if(heightFocused||attack!==next)sound('move')
-   attack=next; heightFocused=false
-  }
-  selectHeight(heightFocused?i.height:0,i.heightPressed)
+  selectHeight(titleRow==='height'?i.height:0,i.heightPressed)
   if(ok)begin()
   return
  }
@@ -250,8 +270,9 @@ function update(i){
  if(ev&2){leafPulse=12;sound('land');burst(x,y,6,mint)}
  if(ev&8){
   sound('fall');wait=attack?36:60;showControls=false
-  const retry=flag()+' から再開'
-  notice=attack?(ev&64?'夜にのまれた':'落下！'):(ev&64?'夜にのまれた   ':'')+retry
+  const retry=tr(flag()+' から再開','Retry from '+flag())
+  const dark=tr('夜にのまれた','Night caught you')
+  notice=attack?(ev&64?dark:tr('落下！','You fell!')):(ev&64?dark+'  ':'')+retry
  }
  if(ev&32){
   // Keep every visible object at the same screen pixel across the seam.
@@ -422,14 +443,14 @@ function world(clean=false){
   panel(114,5,176,22)
   text(118,8,'BOT '+(bot.speed===1?'1x ':bot.speed?'1/4':'  |')+' '+String(bot.frame).padStart(3)+'/'+bot.keys.length+'F',mint)
   text(268,8,['←','-','→'][bot.key>>1]+(bot.key&1?'Z':' '),gold)
-  if(!S(9)){panel(24,217,272,21);text(160,219,'V 速度   N コマ送り   B 終了',cream,true)}
+  if(!S(9)){panel(24,217,272,21);text(160,219,tr('V 速度   N コマ送り   B 終了','V Speed   N Step   B Exit'),cream,true)}
  }else{
- if(attack){panel(114,5,66,22);text(115,8,'一発勝負',gold)}
+ if(attack){panel(114,5,66,22);text(115,8,tr('一発勝負','One life'),gold)}
  panel(184,5,132,22)
  text(mobile?250:188,8,'BEST '+altitude(attack?BigInt(record.score):best,5),gold,mobile)
  }
  if(!mobile)text(295,8,record.mute?'×':'♪')
- const hint=wait?notice:standing&&A(1)===0&&base===0n&&showControls?(mobile?'左になぞってジャンプ':'←  →  移動     Z  ジャンプ'):''
+ const hint=wait?notice:standing&&A(1)===0&&base===0n&&showControls?(mobile?tr('左になぞってジャンプ','Slide left and jump'):tr('←  →  移動     Z  ジャンプ','←  →  Move     Z  Jump')):''
  if(!bot&&hint){
   const top=py>=212?32:214;panel(8,top,304,23,'#102339eb');text(160,top+3,hint,wait?gold:cream,true)
  }
@@ -447,18 +468,18 @@ function result(){
  c.save();c.scale(2,2);text(80,16,altitude(peak),gold,true);c.restore()
  text(160,59,newRecord?'★ NEW RECORD ★':'BEST  '+altitude(BigInt(record.score)),newRecord?mint:cream,true)
  text(160,77,'PLAY TIME  '+playTime(),cream,true)
- drawMenu(resultMenu,98)
- text(160,213,mobile?'タップで選択':'↑↓ 選択    Z 決定',cream,true)
+ drawMenu(options(),98)
+ text(160,213,mobile?tr('タップで選択','Tap to select'):tr('↑↓ 選択    Z 決定','↑↓ Select    Z Confirm'),cream,true)
 }
 function draw(){
- if(mobile)display(mode,record.mute)
+ if(mobile)display(mode,record.mute,titleRow)
  if(mode==='erase'){
   sky(0);vine(0)
   panel(14,42,292,151,'#13273bf7')
-  text(160,54,eraseFailed?'初期化できませんでした':'データを初期化しますか？',gold,true)
-  text(160,79,'到達した旗と両モードの記録を',cream,true)
-  text(160,98,'消します。元に戻せません。',cream,true)
-  drawMenu(eraseMenu,122)
+  text(160,54,eraseFailed?tr('初期化できませんでした','Could not reset data'):tr('データを初期化しますか？','Reset game data?'),gold,true)
+  text(160,79,tr('到達した旗と両モードの記録を','All flags and scores will be lost.'),cream,true)
+  text(160,98,tr('消します。元に戻せません。','This cannot be undone.'),cream,true)
+  drawMenu(eraseMenu(),122)
   return
  }
  if(mode==='title'){
@@ -469,24 +490,31 @@ function draw(){
   logo(t)
   if(attack){
    panel(26,95,268,22,'#123146ed')
-   text(160,98,'一度落ちたらゲームオーバー',gold,true)
+   text(160,98,tr('一度落ちたらゲームオーバー','One fall ends your run'),gold,true)
   }
+  const heightFocused=titleRow==='height'
   const heightColor=heightFocused?ink:cream
   panel(61,125,198,24,heightFocused?gold:ink)
-  text(160,129,attack?'0m から一発勝負':flag()+' から',heightColor,true)
+  text(160,129,attack?tr('0m から一発勝負','One life from 0m'):tr(flag()+' から','From '+flag()),heightColor,true)
   if(!attack&&base>0n)text(84,129,'◀',heightColor,true)
   if(!attack&&base<highestFlag())text(236,129,'▶',heightColor,true)
-  for(const [i,name] of ['通常プレイ','スコアアタック'].entries()){
+  for(const [i,name] of [tr('通常プレイ','Normal'),tr('スコアアタック','Score Attack')].entries()){
    const selected=attack===Boolean(i)
-   const active=selected&&!heightFocused
+   const active=selected&&titleRow==='mode'
    panel(8+i*154,193,150,25,active?gold:ink)
    text(83+i*154,197,name,active?ink:selected?mint:cream,true)
   }
   label(160,7,(attack?'SCORE BEST ':'BEST ')+altitude(attack?BigInt(record.score):best))
-  panel(5,220,mobile?232:75,20,'#162941ce')
-  panel(240,220,75,20,'#162941ce')
-  text(277,222,mobile?'初期化':'R 初期化',cream,true)
-  text(mobile?121:43,222,mobile?'モードをタップして開始':'Z 開始',cream,true)
+  panel(5,220,75,20,ink)
+  text(43,222,(mobile?'':'Z ')+tr('開始','Start'),cream,true)
+  for(const [i,name] of ['日本語','English'].entries()){
+   const selected=(record.lang==='en')===Boolean(i)
+   const active=selected&&titleRow==='language'
+   panel(83+i*78,220,76,20,active?gold:ink)
+   text(121+i*78,222,name,active?ink:selected?mint:cream,true)
+  }
+  panel(240,220,75,20,ink)
+  text(277,222,(mobile?'':'R ')+tr('初期化','Reset'),cream,true)
   if(!mobile){panel(285,5,29,23);text(291,8,record.mute?'×':'♪')}
   return
  }
@@ -495,10 +523,10 @@ function draw(){
  if(mode==='pause'){
   const top=pauseTop()
   panel(23,top,274,attack?195:138,'#13273bf7')
-  text(160,top+13,'休憩  '+flag()+' 地点',gold,true)
-  text(160,top+37,'登った高さ '+altitude((base-start)*240n+BigInt(S(2))),mint,true)
+  text(160,top+13,tr('休憩  '+flag()+' 地点','Paused at '+flag()),gold,true)
+  text(160,top+37,tr('登った高さ ','Climbed ')+altitude((base-start)*240n+BigInt(S(2))),mint,true)
   drawMenu(options(),pauseMenuTop())
-  if(attack)text(160,182,'一発勝負  '+playTime(),cream,true)
+  if(attack)text(160,182,tr('一発勝負  ','One life  ')+playTime(),cream,true)
  }
 }
 let last=performance.now(),acc=0
