@@ -54,11 +54,6 @@ function selectHeight(dir,pressed){
  base=dir>0?cappedFlag((base/10n+1n)*10n):(base-1n)/10n*10n
  sound('move')
 }
-function jumpTo(){
- if(!highestFlag())return
- const str=prompt('出発する高さ（0〜'+highestFlag()*10n+'m）。10m単位で切り下げます',String(base*10n))
- if(str!==null&&/^\d+$/.test(str.trim()))base=cappedFlag(BigInt(str.trim())/10n)
-}
 addEventListener('keydown',e=>{
  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey)return
  if(mode==='title'&&e.code==='KeyR'){openErase();return}
@@ -72,7 +67,6 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyV')bot.speed=bot.speed===4?1:4
   if(e.code==='KeyN'){bot.speed=0;bot.single=true}
  }
- if(mode==='title'&&!attack&&e.code==='KeyG')jumpTo()
 })
 const footLine=S(5),limit=footLine+S(6)
 const yPos=h=>footLine+camera-h
@@ -170,9 +164,7 @@ function tap(x,y){
  if(mode==='title'){
   if(!mobile&&y<28&&x>274)toggle()
   else if(!attack&&x>=54&&x<=266&&y>=116&&y<158){
-   if(x<112)return 'lower'
-   if(x>208)return 'higher'
-   jumpTo()
+   return x<160?'lower':'higher'
   }
   else if(y>=220&&x>=240)openErase()
   else if(y>=190&&y<220){attack=x>=160;begin()}
