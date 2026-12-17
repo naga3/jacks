@@ -1,4 +1,4 @@
-import {stars,timing,crossing} from './timing.js'
+import {crossing} from './timing.js'
 import {budget,kinds,phases} from './dynamics.js'
 
 function random(n){
@@ -12,14 +12,6 @@ function random(n){
  }
 }
 const flag=y=>[160,y,96]
-function widthOfWindow(route){
- let width=Infinity
- for(let i=1;i<route.length;i++){
-  const [lo,hi]=timing(route[i-1],route[i])
-  width=Math.min(width,hi-lo+1)
- }
- return width
-}
 function propose(n,tier,roll){
  const route=[flag(0)]
  // Two complementary pairs keep the sum exactly 240px.
@@ -28,7 +20,10 @@ function propose(n,tier,roll){
  for(let i=0;i<4;i++){
   const [x,y]=route[i]
   const w=[0,62,48,36,26,18][tier]+2*roll(7)
-  const d=(5+roll(5+tier))*9
+  // In auto mode every landing leads directly into the next jump.
+  // Reserve four airborne frames for braking before touching down.
+  const reach=Math.floor((crossing(gaps[i])-4)/4)
+  const d=(4+roll(Math.min(3+tier,reach-3)))*9
   let dir=roll(2)?1:-1
   if(n===0n&&!i)dir=-1
   if(Math.abs(x+d*dir-160)>156-w/2)dir=-dir
@@ -38,24 +33,22 @@ function propose(n,tier,roll){
  const last=Math.abs(route[4][0]-160)
  if(last<45||last>81)return
  route.push(flag(240))
- const window=widthOfWindow(route)
- if(window<1||stars(window)!==tier)return
- return {route,window,tier}
+ if(last*4/9+4>crossing(gaps[4]))return
+ return {route,tier}
 }
 
+function runFrames(a,b){return Math.abs(a[0]-b[0])*4/9}
+
 function assemble(n,part,roll){
- const {route,tier,window}=part
- let keys='',first=0
+ const {route,tier}=part
+ let keys=''
  for(let i=0;i<5;i++){
   const a=route[i],b=route[i+1]
-  const [lo,hi,,run]=timing(a,b)
+  const run=runFrames(a,b)
   const air=crossing(b[1]-a[1])
-  // Each run starts and ends at rest. Brake on the leaf when necessary.
-  const jump=Math.min(hi,Math.max(lo,run+4-air))
-  if(!i)first=jump
   const dir=b[0]>a[0]?1:-1
-  for(let t=0;t<Math.max(jump+air,run+4);t++)
-   keys+=2*((t<run?dir:0)+1)+Number(t===jump)
+  // The low bit marks expected takeoff for leaf phases and Lean.
+  for(let t=0;t<air;t++)keys+=2*((t<run?dir:0)+1)+Number(t===0)
  }
  const leaves=route.slice()
  if(n>0n&&roll(3)===0){
@@ -63,17 +56,26 @@ function assemble(n,part,roll){
   for(let j=0;j<16;j++){
    const extra=[160+9*(roll(25)-12),y,w]
    if(Math.abs(extra[0]-x)<w+20)continue
-   if([timing(route[i-1],extra),timing(extra,route[i+1])].every(([lo,hi,,len])=>lo<=hi&&len>=16)){
+   const sides=[[route[i-1],extra],[extra,route[i+1]]]
+   if(sides.every(([a,b])=>{
+    const run=runFrames(a,b)
+    return run>=16&&run+4<=crossing(b[1]-a[1])
+   })){
     leaves.push(extra);leaves.sort((a,b)=>a[1]-b[1]);break
    }
   }
  }
  const mask=kinds(n)
  const pattern=phases(leaves,keys,roll(4)).map(([k,p])=>k&&(mask&(1<<(k-1)))?[k,p]:[0,0])
- const target=keys.length-first
- return {leaves,keys,tier,window,pattern,target,deadline:budget(n,target)}
+ const target=keys.length
+ return {leaves,keys,tier,pattern,target,deadline:budget(n,target)}
 }
 
+// Reuse this rule for validation and actual play. The route can only
+// steer horizontally, even if its recorded jump markers are incorrect.
+export function autoStep(g,dx){
+ return g.step(dx,g.stat(4)>=0)
+}
 // Never share a mutable physics instance with the player's simulation.
 export function accepts(sim,part){
  sim.begin()
@@ -84,7 +86,7 @@ export function accepts(sim,part){
  let jumps=0
  for(let i=0;i<part.keys.length;i++){
   const k=Number(part.keys[i])
-  const ev=sim.step((k>>1)-1,k&1)
+  const ev=autoStep(sim,(k>>1)-1)
   if(ev&8||Boolean(ev&32)!==(i===part.keys.length-1))return false
   if(ev&1)jumps++
  }
@@ -103,9 +105,8 @@ export function generate(sim,n,tier){
 }
 export function recovery(sim,n){
  // A bounded, independently replayed recovery route. Never accept on timeout.
- const route=[flag(0),[97,48,68],[142,96,68],[187,144,68],[232,192,68],flag(240)]
- const window=widthOfWindow(route)
- const safe=assemble(n,{route,window,tier:stars(window)},()=>1)
+ const route=[flag(0),[97,48,68],[142,96,68],[196,144,68],[223,192,68],flag(240)]
+ const safe=assemble(n,{route,tier:1},()=>1)
  if(!accepts(sim,safe))throw Error('No verified path at section '+n)
  return {...safe,trial:0}
 }

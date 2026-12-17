@@ -1,8 +1,9 @@
-import {capturePeak,saveCard} from './score.js'
-import {createCourse} from './course.js'
+import {capturePeak,saveCard} from './score.js?v=auto1'
+import {autoStep} from './generate.js?v=auto1'
+import {createCourse} from './course.js?v=auto1'
 import {light,hash} from './sky.js'
 import {c,box,panel,ink,cream,gold,mint,text,label,pic,logo,spark} from './draw.js'
-import {input} from './input.js?v=2'
+import {input} from './input.js?v=4'
 import {cue,unlock} from './audio.js'
 
 const {instance,module}=await WebAssembly.instantiate(await (await fetch('./jacks.wasm')).arrayBuffer())
@@ -14,7 +15,7 @@ function readLeaves(){
 }
 const mobile=matchMedia('(any-pointer:coarse),(max-width:600px)').matches
 const track=new Audio('rejected-peta.mp3');track.loop=true;track.volume=.6
-const store='jacks-1'
+const store='jacks-auto-1'
 const emptyRecord=()=>({base:'0',best:'0',score:'0',mute:false,lang:'ja'})
 let record=emptyRecord()
 try{Object.assign(record,JSON.parse(localStorage.getItem(store)))}catch{}
@@ -22,8 +23,7 @@ function save(){try{localStorage.setItem(store,JSON.stringify(record))}catch{}}
 const tr=(ja,en)=>record.lang==='en'?en:ja
 function applyLanguage(){
  document.documentElement.lang=record.lang
- document.title=tr('JACKS ｜ ひとりでは、空までとどかない。','JACKS | Climb the Beanstalk')
- c.canvas.setAttribute('aria-label',tr('JACKS　左右で移動、Zでジャンプ。葉を渡って豆の木を登ろう','JACKS. Climb the beanstalk. Move with left and right, jump with Z.'))
+ c.canvas.setAttribute('aria-label',tr('自動ジャンプ。左右で移動','Auto jump. Steer left or right.'))
 }
 function chooseLanguage(lang){
  titleRow='language'
@@ -152,7 +152,7 @@ function share(){
   url.searchParams.set('url',new URL('./',location.href).href)
  }
  url.searchParams.set('text',[
-  tr('🌱 JACKS スコアアタック','🌱 JACKS Score Attack'),
+  tr('🌱 JACKS スコアアタック','🌱 JACKS Score Attack')+' / AUTO JUMP',
   tr('一度も落ちずに '+altitude(peak)+' まで登りました！','I climbed '+altitude(peak)+' without falling!'),
   tr('プレイ時間 ','Time ')+playTime(),
   '#JACKS'
@@ -212,7 +212,7 @@ function animate(){
 function update(i){
  t++
  if(i.mute)toggle()
- const ok=i.jump||i.ok||i.use
+ const ok=i.ok||i.use
  if(mode==='erase'){
   if(i.pause){menu=0;closeErase()}
   else if(ok)closeErase()
@@ -251,7 +251,7 @@ function update(i){
   bot.phase=0
   if(bot.frame===bot.keys.length)botPlan()
   bot.key=Number(bot.keys[bot.frame++])
-  i={x:(bot.key>>1)-1,jump:bot.key&1}
+  i={x:(bot.key>>1)-1}
  }
 
  animate()
@@ -260,14 +260,14 @@ function update(i){
   return
  }
  tick++
- const ev=g.step(i.x,i.jump||i.up),x=A(0),y=A(1)
+ const ev=autoStep(g,i.x),x=A(0),y=A(1)
  camera=S(1)
  if(S(4)>=0)steps+=Math.abs(A(2))
  const h=base*240n+BigInt(y)
  if(attack&&h>peak){peak=h;capture()}
  if(!bot&&!attack&&h>best){best=h;record.best=String(h)}
- if(ev&1){sound('jump');burst(x,y-4,5,cream)}
- if(ev&2){leafPulse=12;sound('land');burst(x,y,6,mint)}
+ if(ev&1){if(A(2)||A(1))sound('jump');burst(x,y-4,5,cream)}
+ if(ev&2){leafPulse=12;burst(x,y,6,mint)}
  if(ev&8){
   sound('fall');wait=attack?36:60;showControls=false
   const retry=tr(flag()+' から再開','Retry from '+flag())
@@ -423,7 +423,6 @@ function world(clean=false){
   platform(x,screenY+pulse,w,h%240===0)
  }
  night()
- const standing=S(4)>=0
  const px=A(0),py=yPos(A(1))
  if(!wait&&mode!=='result')body(px,py,A(2),A(3),A(4))
  for(const p of rings){
@@ -442,7 +441,7 @@ function world(clean=false){
  if(bot){
   panel(114,5,176,22)
   text(118,8,'BOT '+(bot.speed===1?'1x ':bot.speed?'1/4':'  |')+' '+String(bot.frame).padStart(3)+'/'+bot.keys.length+'F',mint)
-  text(268,8,['←','-','→'][bot.key>>1]+(bot.key&1?'Z':' '),gold)
+  text(268,8,['←','-','→'][bot.key>>1],gold)
   if(!S(9)){panel(24,217,272,21);text(160,219,tr('V 速度   N コマ送り   B 終了','V Speed   N Step   B Exit'),cream,true)}
  }else{
  if(attack){panel(114,5,66,22);text(115,8,tr('一発勝負','One life'),gold)}
@@ -450,7 +449,10 @@ function world(clean=false){
  text(mobile?250:188,8,'BEST '+altitude(attack?BigInt(record.score):best,5),gold,mobile)
  }
  if(!mobile)text(295,8,record.mute?'×':'♪')
- const hint=wait?notice:standing&&A(1)===0&&base===0n&&showControls?(mobile?tr('左になぞってジャンプ','Slide left and jump'):tr('←  →  移動     Z  ジャンプ','←  →  Move     Z  Jump')):''
+ let hint=wait?notice:''
+ if(!wait&&base===0n&&showControls){
+  if(S(2)===0)hint=mobile?tr('画面の左右を押して移動','Hold left or right to move'):tr('← → で移動','← →  Move')
+ }
  if(!bot&&hint){
   const top=py>=212?32:214;panel(8,top,304,23,'#102339eb');text(160,top+3,hint,wait?gold:cream,true)
  }
@@ -492,6 +494,7 @@ function draw(){
    panel(26,95,268,22,'#123146ed')
    text(160,98,tr('一度落ちたらゲームオーバー','One fall ends your run'),gold,true)
   }
+  else label(160,98,'AUTO JUMP',gold)
   const heightFocused=titleRow==='height'
   const heightColor=heightFocused?ink:cream
   panel(61,125,198,24,heightFocused?gold:ink)

@@ -1,4 +1,4 @@
-import {generate} from './generate.js'
+import {generate} from './generate.js?v=auto1'
 // Ten stages per day. The first day teaches the rules, then there are
 // progressively harder waves separated by wide, gentle sections.
 const waves=[

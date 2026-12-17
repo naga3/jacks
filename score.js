@@ -19,7 +19,7 @@ export function saveCard(height,time){
  ctx.save()
  ctx.translate(-26,2);ctx.scale(2/3,2/3)
  logo(0,ctx);ctx.restore()
- text(80,60,'SCORE ATTACK',mint,true,ctx)
+ text(80,60,'AUTO JUMP',mint,true,ctx)
  ctx.save()
  ctx.translate(80,87)
  const scale=height.length<=6?3:2

@@ -18,14 +18,14 @@ canvas{display:block;width:min(100vw,133.333dvh);image-rendering:pixelated;curso
  #steer{grid-column:1}
  #action{grid-column:2}
  .arrows{display:flex;width:min(86%,210px);height:var(--unit);gap:5px}
- .arrows button,[data-key=jump]{background:#284a69;border:3px solid #6a9ab0;border-radius:22px;box-shadow:0 6px #08192c,inset 0 -5px #1c3853}
+ .arrows button,[data-key=ok]{background:#284a69;border:3px solid #6a9ab0;border-radius:22px;box-shadow:0 6px #08192c,inset 0 -5px #1c3853}
  .arrows button{flex:1;display:grid;place-items:center}
  .arrows button:before{content:'';width:18px;height:24px;background:#b7f7ef;clip-path:polygon(100% 0,100% 100%,0 50%)}
  [data-key=right]:before{transform:rotate(180deg)}
- [data-key=jump]{border-radius:50%;width:var(--unit);height:var(--unit);background:#bd403b;border-color:#ffb652;box-shadow:0 6px #08192c,inset 0 -6px #8e2b37;font-size:clamp(14px,4vw,18px)}
+ [data-key=ok]{border-radius:50%;width:var(--unit);height:var(--unit);background:#bd403b;border-color:#ffb652;box-shadow:0 6px #08192c,inset 0 -6px #8e2b37;font-size:clamp(14px,4vw,18px)}
  #touch button.active{background:#91ffdd;color:#102439;box-shadow:0 2px #08192c;transform:translateY(4px);border-color:#fffce1}
  #touch .active:before{background:#102439}
- #touch [data-key=jump].active{background:#ffdf61}
+ #touch [data-key=ok].active{background:#ffdf61}
  #guide{position:absolute;top:calc(50% + var(--unit)/2 + 14px);font-size:13px;color:#a4cbe0;letter-spacing:1px}
  [data-key=pause],[data-key=mute]{position:absolute;top:4px;width:50px;height:46px;font-size:22px;border-radius:12px;color:#cce7fc}
  [data-key=pause]{left:6px}
@@ -41,35 +41,21 @@ canvas{display:block;width:min(100vw,133.333dvh);image-rendering:pixelated;curso
   #action{grid-column:3}
   .arrows{height:min(22dvh,88px);gap:3px;width:min(90%,220px)}
   .arrows button{border-radius:15px}
-  [data-key=jump]{font-size:clamp(12px,calc(var(--unit)*.19),18px)}
+  [data-key=ok]{font-size:clamp(12px,calc(var(--unit)*.19),18px)}
   #guide{display:block;top:calc(50% + min(11dvh,44px) + 15px)}
   [data-key=pause],[data-key=mute]{top:6px}
  }
 }
-/* During play, the whole steering area accepts a slide. */
-.arrows i{display:none}
-#touch[data-mode=play] .arrows{gap:9%;height:44px}
+/* Match the two button faces to the screen halves, including in landscape. */
+#touch[data-mode=play] :is(#action,#guide){display:none}
+#touch[data-mode=play] :is(#steer,.arrows){display:contents}
+#touch[data-mode=play]{grid-template-columns:1fr 1fr}
 #touch[data-mode=play] .arrows button{
- display:flex;justify-content:center;gap:8%;padding:0;min-width:0;
- border:none;background:none;box-shadow:none;transform:none;color:#91ffdd;
+ grid-row:2;justify-self:center;align-self:center;width:min(86%,200px);height:var(--unit);
+ pointer-events:auto
 }
-#touch[data-mode=play] .arrows button:before{content:none}
-#touch[data-mode=play] .arrows [data-key=left]{transform:scaleX(-1)}
-#touch[data-mode=play] .arrows i{
- display:block;width:22%;max-width:17px;aspect-ratio:3/4;pointer-events:none;
- background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%);
- animation:slide-cue 1.5s ease-in-out infinite;
-}
-#touch[data-mode=play] .arrows i:nth-child(2){animation-delay:.14s}
-#touch[data-mode=play] .arrows i:nth-child(3){animation-delay:.28s}
-@keyframes slide-cue{
- 0%,100%{opacity:.38;transform:translateX(-15%)}
- 30%{opacity:1;transform:translateX(0)}
- 60%,90%{opacity:.38;transform:translateX(15%)}
-}
-#touch[data-mode=play] .arrows:has(.active) i{animation:none;opacity:.24}
-#touch[data-mode=play] .arrows button.active i{opacity:1;color:#ffdf61}
-#touch[data-mode=play] #guide{display:block;top:calc(50% + 23px);letter-spacing:0;white-space:nowrap}
-@media(prefers-reduced-motion:reduce){
- #touch[data-mode=play] .arrows i{animation:none}
+#touch[data-mode=play] [data-key=left]{grid-column:1}
+#touch[data-mode=play] [data-key=right]{grid-column:-2}
+@media(min-aspect-ratio:7/5){
+ #touch[data-mode=play]{grid-template-columns:1fr var(--view) 1fr}
 }
