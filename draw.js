@@ -1,5 +1,5 @@
 import {art} from './art.js'
-import {font} from './font.js?v=3'
+import {font} from './font.js?v=4'
 const canvas=document.querySelector('canvas')
 export const c=canvas.getContext('2d',{alpha:false})
 c.imageSmoothingEnabled=false
