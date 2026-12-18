@@ -17,9 +17,8 @@ export function saveCard(height,time){
  ctx.drawImage(shot,160,0)
  ctx.fillStyle=mint;ctx.fillRect(159,0,1,210)
  ctx.save()
- ctx.translate(-26,2);ctx.scale(2/3,2/3)
+ ctx.translate(-26,14);ctx.scale(2/3,2/3)
  logo(0,ctx);ctx.restore()
- text(80,60,'AUTO JUMP',mint,true,ctx)
  ctx.save()
  ctx.translate(80,87)
  const scale=height.length<=6?3:2

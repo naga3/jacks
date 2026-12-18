@@ -1,4 +1,4 @@
-import {capturePeak,saveCard} from './score.js?v=auto1'
+import {capturePeak,saveCard} from './score.js?v=2'
 import {autoStep} from './generate.js?v=auto1'
 import {createCourse} from './course.js?v=auto1'
 import {light,hash} from './sky.js'
@@ -19,7 +19,7 @@ let language='ja',muted=false
 const tr=(ja,en)=>language==='en'?en:ja
 function applyLanguage(){
  document.documentElement.lang=language
- c.canvas.setAttribute('aria-label',tr('自動ジャンプ。左右で移動','Auto jump. Steer left or right.'))
+ c.canvas.setAttribute('aria-label',tr('JACKS 左右で移動','JACKS. Steer left or right.'))
 }
 function chooseLanguage(lang){
  if(language===lang)return
